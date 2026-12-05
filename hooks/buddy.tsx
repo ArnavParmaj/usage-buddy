@@ -18,6 +18,8 @@ export type BuddyProps = {
   artCols: number
   artRows: number
   barWidth: number
+  /** Bars side by side in one row (wide corner) or stacked one per row. */
+  barsInRow?: boolean
   /** Draw the critter as part-cell Boxes (desktop) instead of block glyphs (terminal). */
   fine: boolean
 }
@@ -93,8 +95,13 @@ const Buddy: ClientModule<BuddyProps, State> = (props, surface) => {
   const art = frameArt(props, mood, still(props, surface) ? 0 : frame)
   const w = props.barWidth
   // a reading carried over from the last session shows in grey until a fresh one arrives
-  const shows = (b: '5h' | '7d' | 'ctx') => !look.hideBars?.includes(b)
   const tint = (pct: number | undefined, normal: string) => (props.isStale ? 'subtle' : heat(pct, normal))
+  const shows = (b: '5h' | '7d' | 'ctx') => !look.hideBars?.includes(b)
+  const bars: Run[][] = w <= 0 ? [] : [
+    shows('5h') && bar('5h ', r?.five?.pct, w, tint(r?.five?.pct, colorsOf(look).body), countdown(r?.five?.resetsAt, now)),
+    shows('7d') && bar('7d ', r?.week?.pct, w, tint(r?.week?.pct, '#5DCAA5'), countdown(r?.week?.resetsAt, now)),
+    shows('ctx') && bar('ctx', r?.ctx, w, tint(r?.ctx, '#7F77DD')),
+  ].filter((b): b is Run[] => !!b)
 
   return (
     <Box flexDirection="column" alignItems="flex-end">
@@ -111,9 +118,7 @@ const Buddy: ClientModule<BuddyProps, State> = (props, surface) => {
           ))}
         </Box>
       )}
-      {w > 0 && shows('5h') && line(bar('5h ', r?.five?.pct, w, tint(r?.five?.pct, colorsOf(look).body), countdown(r?.five?.resetsAt, now)))}
-      {w > 0 && shows('7d') && line(bar('7d ', r?.week?.pct, w, tint(r?.week?.pct, '#5DCAA5'), countdown(r?.week?.resetsAt, now)))}
-      {w > 0 && shows('ctx') && line(bar('ctx', r?.ctx, w, tint(r?.ctx, '#7F77DD')))}
+      {props.barsInRow ? bars.length > 0 && line(bars.flatMap((b, i) => (i ? [{ text: '  ' }, ...b] : b))) : bars.map(line)}
     </Box>
   )
 }

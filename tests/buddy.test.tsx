@@ -154,6 +154,21 @@ describe('corner', () => {
     }
   })
 
+  test('puts the bars side by side when the corner is wide, else stacks them', async ($, on) => {
+    engine(on)
+    await $.session.measure(measure(62, 21, 37))
+    const rowsOf = async (columns: number) => {
+      const ui = await $.ui.mount({ ...CORNER(false, 20, columns), surface: 'desktop' })
+      const texts = (await ui.findAll({ in: 'buddy', type: 'Text' })).map(t => t.text ?? '')
+      await ui.unmount()
+      return texts.filter(t => /^(5h|7d|ctx) .*%/.test(t))
+    }
+    const wide = await rowsOf(100)
+    expect(wide).toHaveLength(1)
+    expect(wide[0]).toMatch(/^5h .* 62% \S+ +7d .* 21% +ctx .* 37%/)
+    expect(await rowsOf(60)).toHaveLength(3)
+  })
+
   test('shows bars without the critter when the corner is short', async ($, on) => {
     engine(on)
     await $.session.measure(measure(10, 5, 5))

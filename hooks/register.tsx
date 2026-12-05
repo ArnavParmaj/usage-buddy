@@ -25,6 +25,7 @@ const isStale = atom({ plugin: 'usage-buddy', key: 'isStale' } as const, false)
 
 const BAR_WIDTH = 8
 const BARS_COLS = 3 + 1 + BAR_WIDTH + 5 + 1 + TAIL // label, bar, percent, countdown
+const BAR_GAP = 2 // blanks between bars side by side
 
 function toReading(u: Pick<SessionMeasureInput | SessionUsage, 'rateLimits' | 'context'>, at: number): Reading {
   const win = (kind: string) => {
@@ -235,10 +236,13 @@ export const register: Register = on => {
     if (e.surface !== 'terminal' && e.surface !== 'desktop') return next(e)
     const { Box, Client } = $.ui.resolve(e)
     const { floatRows, floatColumns } = e.props
-    // Bars need a row each and BARS_COLS; the critter its size, or the next smaller that fits.
+    // Bars go side by side in one row when it fits, else one row each; the
+    // critter takes its size, or the next smaller that fits above them.
     const lk = await read($, look)
-    const barRows = 3 - (lk.hideBars?.length ?? 0)
-    const showBars = barRows > 0 && floatColumns >= BARS_COLS && floatRows >= barRows
+    const barCount = 3 - (lk.hideBars?.length ?? 0)
+    const inRow = floatColumns >= barCount * BARS_COLS + (barCount - 1) * BAR_GAP
+    const barRows = barCount === 0 ? 0 : inRow ? 1 : barCount
+    const showBars = barCount > 0 && floatColumns >= BARS_COLS && floatRows >= barRows
     const room = floatRows - (showBars ? barRows : 0)
     const sizes = SIZES.slice(0, SIZES.indexOf(lk.size ?? 'm') + 1).reverse()
     const fit = sizes.map(z => ART[z]).find(([c, r]) => floatColumns >= c && room >= r)
@@ -251,6 +255,7 @@ export const register: Register = on => {
       artCols: fit ? fit[0] : 0,
       artRows: fit ? fit[1] : 0,
       barWidth: showBars ? BAR_WIDTH : 0,
+      barsInRow: inRow,
       fine: e.surface === 'desktop',
     }
     return (
