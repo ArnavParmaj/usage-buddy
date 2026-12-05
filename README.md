@@ -36,9 +36,13 @@ It shows up in the desktop app's Code tab and in the terminal's fullscreen layou
 
 ## Make it yours
 
+Type `/buddy` and a settings band pops up above the message box: size, palette or any colour, hat, body fill, animation, background, and which bars show. Changes apply as you pick, and the buddy beside the prompt is the live preview. **Done** puts the band away; your look is kept for every session.
+
+Everything in the band also works as a typed command:
+
 | Command | What it does |
 |---|---|
-| `/buddy` | Prints the full reading: both windows, reset times, context |
+| `/buddy` | Opens the settings band and prints the full reading: both windows, reset times, context |
 | `/buddy size s\|m\|l` | Small 14×7, medium 16×8 (default), large 20×10 cells; steps down if the corner is short |
 | `/buddy color clay\|mint\|lilac\|sunny` | Colour palette |
 | `/buddy color #rrggbb` / `/buddy gear #rrggbb` | Any body colour, any headphone/hat colour |
@@ -71,12 +75,17 @@ What that means in practice:
 
 - **"Live" means after each reply.** Claude Code updates the numbers when a response comes back, or when a window moves by a whole percent. The reset countdown ticks on its own every second.
 - **API-key sessions have no plan windows.** With an API key instead of a Pro or Max plan, the 5h and 7d bars show `--` and only `ctx` fills.
-- **New sessions start from the last reading.** It's marked *(old)* until the first reply brings a fresh one.
+- **New sessions start from the last reading.** Its bars show in grey until the first reply brings a fresh one.
 - **At 90%** of the 5-hour window you get a one-time toast.
 
 ## How the 3D works
 
-The corner only takes text, so the critter is ray-marched in software: a handful of rounded boxes (signed distance fields), lit with soft shading and ambient occlusion. Each character cell is split into 2×2 quadrants (`▘▝▖▗▀▄▌▐…`) with a foreground and background colour, and each quadrant is supersampled 2×2. That's what makes it look smooth instead of blocky.
+The critter is ray-marched in software: a handful of rounded boxes (signed distance fields), lit with soft shading and ambient occlusion, sampled several times per pixel at the edges.
+
+How it's drawn depends on where it runs:
+
+- **Desktop app:** as small filled boxes, about half a character wide and a quarter tall, placed edge to edge. Boxes leave no gap between text rows, so the critter draws as one solid piece, and its edges blend into the window's background (`/buddy bg` if yours isn't Claude's dark theme).
+- **Terminal:** as block characters, each cell split into 2×2 quadrants (`▘▝▖▗▀▄▌▐…`) with a foreground and background colour.
 
 Each mood is a short animation loop: a frame is traced once (about 2–3 ms in the mod runtime) and replayed from a cache after that, and recolouring for a new palette or fill level reuses the traced frames. It runs at ~15 fps, pauses when the window isn't focused, and holds still if you've asked for reduced motion.
 
@@ -92,7 +101,7 @@ bun scripts/snapshot.ts               # regenerate the icon and README images
 
 | File | What it is |
 |---|---|
-| `hooks/register.tsx` | Hooks: listens for usage, draws the corner, `/buddy` |
+| `hooks/register.tsx` | Hooks: listens for usage, draws the corner and the settings band, `/buddy` |
 | `hooks/buddy.tsx` | The corner's client: animation clock, frame cache, critter and bars |
 | `hooks/render.ts` | The 3D renderer (pure, no engine calls) |
 | `hooks/mood.ts` | Readings to mood, bars, countdowns (pure) |
