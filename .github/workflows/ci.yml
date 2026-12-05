@@ -1,0 +1,12 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      # Pinned to the Claude Code release the mod was built against; bump together.
+      - run: npx -y @anthropic-ai/claude-code@2.1.335 plugin validate .
+      - run: npx -y @anthropic-ai/claude-code@2.1.335 plugin test .

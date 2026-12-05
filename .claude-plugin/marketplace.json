@@ -1,0 +1,13 @@
+{
+  "name": "usage-buddy",
+  "owner": {
+    "name": "Arnav Parmaj"
+  },
+  "plugins": [
+    {
+      "name": "usage-buddy",
+      "source": "./"
+    }
+  ],
+  "description": "usage-buddy: a 3D voxel critter that shows your live Claude Code usage"
+}

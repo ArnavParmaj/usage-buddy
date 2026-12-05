@@ -1,0 +1,17 @@
+{
+  "name": "usage-buddy",
+  "version": "0.1.0",
+  "description": "A tiny 3D voxel critter in the corner of Claude Code that shows your live 5-hour, weekly and context-window usage.",
+  "license": "MIT",
+  "keywords": [
+    "usage",
+    "rate-limit",
+    "context",
+    "mascot",
+    "statusline"
+  ],
+  "types": "./types/index.d.ts",
+  "author": {
+    "name": "Arnav Parmaj"
+  }
+}
