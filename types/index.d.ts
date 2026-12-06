@@ -27,6 +27,10 @@ export type BuddyLook = {
   motion?: boolean
   /** Bars left out of the corner. */
   hideBars?: ('5h' | '7d' | 'ctx')[]
+  /** Where the bars go: along the message box's left, under, beside or above the critter. Absent: box. */
+  barPlace?: 'box' | 'under' | 'beside' | 'above'
+  /** Bars side by side, one per row, or a row when it fits. Absent: auto. */
+  barDir?: 'auto' | 'row' | 'stack'
 }
 
 declare module 'claude-code' {

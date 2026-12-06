@@ -2,6 +2,7 @@ import { describe, expect, mock, test } from 'claude-code/testing'
 import type { On, UsageUnit } from 'claude-code'
 
 import { bar, countdown, crossed90, didReset, pickMood } from '../hooks/mood'
+import { messageBox } from '../hooks/buddy'
 import { LOOP, compose, pixels, renderCritter, trace } from '../hooks/render'
 
 // The test runtime prints console output; the mod's types leave it out.
@@ -179,7 +180,41 @@ describe('corner', () => {
       return p
     }
     expect(await props(120)).toMatchObject({ span: 120, artCols: 16 }) // 2 + 76 + 2 + 16 fits
-    expect((await props(90)).span).toBeUndefined() // too narrow: critter above the bar row
+    expect(await props(90)).toMatchObject({ span: 90, barsInRow: false }) // no room for a row: stacked beside it
+    expect((await props(40)).span).toBeUndefined() // too narrow: critter above the bars
+  })
+
+  test('the bars go where the look puts them, in the orientation it asks for', async ($, on) => {
+    engine(on)
+    await $.session.measure(measure(62, 21, 37))
+    const corner = async (args: string, columns = 120) => {
+      await $.command.run({ command: 'buddy', args, origin: { kind: 'human' } } as never)
+      const ui = await $.ui.mount({ ...CORNER(false, 20, columns), surface: 'desktop' })
+      const p = (await ui.find({ type: 'Client', key: 'buddy' }))?.props.props as { span?: number; place?: string; barsInRow?: boolean }
+      await ui.unmount()
+      return p
+    }
+    expect(await corner('bars under')).toMatchObject({ place: 'under', barsInRow: true })
+    expect((await corner('bars under')).span).toBeUndefined()
+    expect(await corner('bars above stack')).toMatchObject({ place: 'above', barsInRow: false })
+    expect(await corner('bars beside row')).toMatchObject({ place: 'beside', barsInRow: true })
+    expect(await corner('bars beside row', 60)).toMatchObject({ place: 'beside', barsInRow: false }) // no room for a row
+    expect(await corner('bars beside', 36)).toMatchObject({ place: 'under' }) // no room beside: under it
+    expect(await corner('bars box auto')).toMatchObject({ place: 'box', span: 120, barsInRow: true })
+  })
+
+  test('on desktop it lines up with the message box the surface reports under its last row', async ($, on) => {
+    engine(on)
+    await $.session.measure(measure(62, 21, 37))
+    const ui = await $.ui.mount({ ...CORNER(false, 20, 120), surface: 'desktop' })
+    expect((await ui.find({ type: 'Client', key: 'buddy' }))?.props.props).toMatchObject({ overBox: true })
+    await ui.resize({ columns: 120, rows: 9 })
+    const pad = async () => (await ui.findAll({ in: 'buddy', type: 'Box' })).map(b => b.props.paddingLeft).find(v => v !== undefined)
+    expect(await pad()).toBe(2) // nothing reported: the pane's left edge
+    await ui.setBeneath([{ x: 30, y: 8, columns: 80, rows: 1, kind: 'interface' }, { x: 0, y: 2, columns: 9, rows: 1, kind: 'conversation' }])
+    expect(await pad()).toBe(32)
+    expect(messageBox([{ x: 5, y: 3, columns: 4, rows: 1, kind: 'interface' }], 9, 120)).toBeUndefined()
+    await ui.unmount()
   })
 
   test('shows bars without the critter when the corner is short', async ($, on) => {

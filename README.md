@@ -36,7 +36,7 @@ It shows up in the desktop app's Code tab and in the terminal's fullscreen layou
 
 ## Make it yours
 
-Type `/buddy` and a settings band pops up above the message box: size, palette or any colour, hat, body fill, animation, background, and which bars show. Changes apply as you pick, and the buddy beside the prompt is the live preview. **Done** puts the band away; your look is kept for every session.
+Type `/buddy` and a settings band pops up above the message box: size, palette or any colour, hat, body fill, animation, background, which bars show, and where they sit. Changes apply as you pick, and the buddy beside the prompt is the live preview. **Done** puts the band away; your look is kept for every session.
 
 Everything in the band also works as a typed command:
 
@@ -50,6 +50,8 @@ Everything in the band also works as a typed command:
 | `/buddy fill on\|off` | The body itself fills up with your 5-hour usage |
 | `/buddy motion on\|off` | Animate, or hold still |
 | `/buddy bar 5h\|7d\|ctx on\|off` | Show or hide one bar |
+| `/buddy bars box\|under\|beside\|above` | Where the bars go: along the message box's left (default), or under, beside or above the critter |
+| `/buddy bars row\|stack\|auto` | Bars side by side, one per row, or a row when there's room (default) |
 | `/buddy bg dark\|light\|#rrggbb` | The window's background, which edges blend into |
 | `/buddy reset` | Back to the default look |
 | `/buddy hide` / `/buddy show` | Tuck it away or bring it back |

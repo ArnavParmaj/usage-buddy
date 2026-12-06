@@ -12,6 +12,10 @@ const HATS = ['phones', 'beanie', 'sprout', 'cap', 'crown', 'bow', 'glasses', 'n
 const HEX6 = /^#[0-9a-f]{6}$/
 const SIZES = ['s', 'm', 'l'] as const
 const BARS = ['5h', '7d', 'ctx'] as const
+const PLACES = ['box', 'under', 'beside', 'above'] as const
+const DIRS = ['auto', 'row', 'stack'] as const
+const PLACE_NAMES = { box: 'Box left', under: 'Under buddy', beside: 'Beside buddy', above: 'Above buddy' }
+const DIR_NAMES = { auto: 'Auto', row: 'Row', stack: 'Stacked' }
 /** Critter size in cells; a size that doesn't fit falls back to the next smaller. */
 const ART: Record<(typeof SIZES)[number], [cols: number, rows: number]> = { s: [14, 7], m: [16, 8], l: [20, 10] }
 
@@ -55,6 +59,8 @@ function asLook(v: unknown): BuddyLook {
     ...(typeof l.gear === 'string' && HEX6.test(l.gear) ? { gear: l.gear } : {}),
     ...(l.motion === false ? { motion: false } : {}),
     ...(Array.isArray(l.hideBars) ? { hideBars: l.hideBars.filter(b => BARS.includes(b)) } : {}),
+    ...(PLACES.includes(l.barPlace as never) && l.barPlace !== 'box' ? { barPlace: l.barPlace } : {}),
+    ...(DIRS.includes(l.barDir as never) && l.barDir !== 'auto' ? { barDir: l.barDir } : {}),
   }
 }
 
@@ -69,6 +75,8 @@ function describe(l: BuddyLook): string {
     l.bg ? `background ${l.bg}` : '',
     l.motion === false ? 'still' : '',
     l.hideBars?.length ? `hiding ${l.hideBars.join(', ')}` : '',
+    l.barPlace ? `bars ${PLACE_NAMES[l.barPlace].toLowerCase()}` : '',
+    l.barDir ? (l.barDir === 'row' ? 'bars in a row' : 'bars stacked') : '',
   ].filter(Boolean)
   return `Look: ${l.palette}, ${l.hat}, body fill ${l.fillBody ? 'on' : 'off'}${extra.map(x => ', ' + x).join('')}.`
 }
@@ -95,7 +103,7 @@ export const register: Register = on => {
     await $.command.register({
       name: 'buddy',
       description: 'Usage buddy: show usage, or change its size, colours, hat, motion and bars',
-      argumentHint: '[size s|m|l] [color clay|mint|lilac|sunny|#hex] [gear #hex] [hat …] [fill on|off] [motion on|off] [bar 5h|7d|ctx on|off] [bg dark|light|#hex] [reset] [hide|show]',
+      argumentHint: '[size s|m|l] [color clay|mint|lilac|sunny|#hex] [gear #hex] [hat …] [fill on|off] [motion on|off] [bar 5h|7d|ctx on|off] [bars box|under|beside|above|row|stack|auto] [bg dark|light|#hex] [reset] [hide|show]',
     })
     const [stored, storedLook] = await Promise.all([$.store.get('reading'), $.store.get('look')])
     const old = asReading(stored)
@@ -149,11 +157,17 @@ export const register: Register = on => {
         const rest = (nextLook.hideBars ?? []).filter(b => b !== v)
         nextLook.hideBars = words[i + 2] === 'off' ? [...rest, v as (typeof BARS)[number]] : rest
         i += 2
+      } else if (w === 'bars' && (PLACES.includes(v as never) || DIRS.includes(v as never))) {
+        // one word or both, in either order: /buddy bars under stack
+        for (let u = words[i + 1]; PLACES.includes(u as never) || DIRS.includes(u as never); u = words[++i + 1]) {
+          if (PLACES.includes(u as never)) nextLook.barPlace = u as BuddyLook['barPlace']
+          else nextLook.barDir = u as BuddyLook['barDir']
+        }
       } else if (w === 'reset') {
         Object.assign(nextLook, DEFAULT_LOOK)
-        for (const k of ['bg', 'size', 'body', 'gear', 'motion', 'hideBars'] as const) delete nextLook[k]
+        for (const k of ['bg', 'size', 'body', 'gear', 'motion', 'hideBars', 'barPlace', 'barDir'] as const) delete nextLook[k]
       } else {
-        return { text: `Didn't understand "${words.slice(i).join(' ')}". Try: /buddy size l, /buddy color mint, /buddy color #ff8800, /buddy hat beanie, /buddy motion off, /buddy bar 7d off, /buddy reset.`, isTextDisplayOnly: true }
+        return { text: `Didn't understand "${words.slice(i).join(' ')}". Try: /buddy size l, /buddy color mint, /buddy color #ff8800, /buddy hat beanie, /buddy motion off, /buddy bar 7d off, /buddy bars under, /buddy bars stack, /buddy reset.`, isTextDisplayOnly: true }
       }
     }
     await setLook($, () => nextLook)
@@ -224,6 +238,10 @@ export const register: Register = on => {
           pick('bg', 'Background', lk.bg === BACKGROUNDS.light ? 'light' : 'dark', opts(['dark', 'light']), v => set(l => ({ ...l, bg: BACKGROUNDS[v as 'dark' | 'light'] }))),
         )}
         {row('Bars',
+          pick('place', 'Position', lk.barPlace ?? 'box', opts(PLACES, PLACE_NAMES), v => set(l => ({ ...l, barPlace: v as BuddyLook['barPlace'] }))),
+          pick('dir', 'Layout', lk.barDir ?? 'auto', opts(DIRS, DIR_NAMES), v => set(l => ({ ...l, barDir: v as BuddyLook['barDir'] }))),
+        )}
+        {row('Show',
           barButton('5h'), barButton('7d'), barButton('ctx'),
           <Button key="hide" label={hidden ? 'Show buddy' : 'Hide buddy'} dimColor onPress={() => void update($, isHidden, h => !h)} />,
         )}
@@ -237,21 +255,30 @@ export const register: Register = on => {
     if (e.surface !== 'terminal' && e.surface !== 'desktop') return next(e)
     const { Box, Client } = $.ui.resolve(e)
     const { floatRows, floatColumns } = e.props
-    // Bars go side by side in one row when it fits, else one row each; the
-    // critter takes its size, or the next smaller that fits above them.
+    // The bars go where the look says, side by side or stacked; the critter takes
+    // its size, or the next smaller that fits. A place with no room for both falls
+    // back to the critter above the bars.
     const lk = await read($, look)
+    const place = lk.barPlace ?? 'box'
+    const dir = lk.barDir ?? 'auto'
     const barCount = 3 - (lk.hideBars?.length ?? 0)
-    const inRow = floatColumns >= barCount * BARS_COLS + (barCount - 1) * BAR_GAP
-    const barRows = barCount === 0 ? 0 : inRow ? 1 : barCount
-    const showBars = barCount > 0 && floatColumns >= BARS_COLS && floatRows >= barRows
-    const room = floatRows - (showBars ? barRows : 0)
+    const rowWidth = barCount * BARS_COLS + (barCount - 1) * BAR_GAP
     const sizes = SIZES.slice(0, SIZES.indexOf(lk.size ?? 'm') + 1).reverse()
     const pick = (cols: number, rows: number) => sizes.map(z => ART[z]).find(([c, r]) => cols >= c && rows >= r)
-    // Widest layout first: the bars along the message box's left, the critter at
-    // its right, both on its top edge. Else the critter above a row or stack of bars.
-    const rowWidth = barCount * BARS_COLS + (barCount - 1) * BAR_GAP
-    const side = barCount > 0 ? pick(floatColumns - SIDE_PAD - rowWidth - BAR_GAP, floatRows) : undefined
-    const fit = side ?? pick(floatColumns, room)
+    // beside the critter: the bars' width and the extra pad in front of them
+    const besideFit = (inRow: boolean, pad: number) =>
+      barCount > 0 ? pick(floatColumns - pad - (inRow ? rowWidth : BARS_COLS) - BAR_GAP, floatRows) : undefined
+    const autoRow = (pad: number) => floatColumns >= rowWidth + pad + BAR_GAP + ART.s[0]
+    const sideways = place === 'box' || place === 'beside'
+    const pad = place === 'box' ? SIDE_PAD : 0
+    let inRow = dir === 'row' ? floatColumns >= rowWidth : dir === 'stack' ? false : sideways ? autoRow(pad) : floatColumns >= rowWidth
+    let side = sideways ? besideFit(inRow, pad) : undefined
+    if (sideways && !side && dir === 'auto' && inRow) { inRow = false; side = besideFit(false, pad) }
+    if (sideways && !side) inRow = dir !== 'stack' && floatColumns >= rowWidth
+    const barRows = barCount === 0 ? 0 : inRow ? 1 : barCount
+    const showBars = barCount > 0 && floatColumns >= BARS_COLS && floatRows >= (side ? 0 : barRows)
+    const fit = side ?? pick(floatColumns, floatRows - (showBars ? barRows : 0))
+    const stackedPlace = side ? place : place === 'above' ? 'above' : 'under'
     if (!showBars && !fit) return next(e)
     const props: BuddyProps = {
       reading: await read($, reading),
@@ -262,11 +289,12 @@ export const register: Register = on => {
       artRows: fit ? fit[1] : 0,
       barWidth: showBars ? BAR_WIDTH : 0,
       barsInRow: inRow,
-      ...(side ? { span: floatColumns, padLeft: SIDE_PAD } : {}),
+      place: stackedPlace,
+      ...(side && place === 'box' ? { span: floatColumns, padLeft: SIDE_PAD, overBox: e.surface === 'desktop' } : {}),
       fine: e.surface === 'desktop',
     }
     return (
-      <Box position="absolute" anchor="above" right={0}>
+      <Box position="absolute" anchor="above" right={0} bottom={props.overBox ? -1 : 0}>
         <Client key="buddy" module="./buddy.tsx" props={props} />
       </Box>
     )

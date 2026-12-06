@@ -1,6 +1,6 @@
 {
   "name": "usage-buddy",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "A tiny 3D voxel critter in the corner of Claude Code that shows your live 5-hour, weekly and context-window usage.",
   "license": "MIT",
   "keywords": [

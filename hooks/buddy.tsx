@@ -20,9 +20,13 @@ export type BuddyProps = {
   barWidth: number
   /** Bars side by side in one row (wide corner) or stacked one per row. */
   barsInRow?: boolean
+  /** Where the bars sit against the critter. Absent: under. */
+  place?: 'box' | 'under' | 'beside' | 'above'
   /** Set when the bars sit beside the critter: the columns to span, bars at the left. */
   span?: number
   padLeft?: number
+  /** The float reaches one row down over the message box, to learn its edges. */
+  overBox?: boolean
   /** Draw the critter as part-cell Boxes (desktop) instead of block glyphs (terminal). */
   fine: boolean
 }
@@ -125,20 +129,45 @@ const Buddy: ClientModule<BuddyProps, State> = (props, surface) => {
     </Box>
   )
   if (props.span) {
-    // bars along the message box's left, the critter at its right, both resting on it
+    // bars along the message box's left, the critter at its right, both resting on it.
+    // The float reaches one row down over the box; on desktop that row reports the box's
+    // edges (it is cut there, so nothing draws). Without a report, span the whole pane.
+    const box = props.overBox ? messageBox(surface.beneath, surface.rows, props.span) : undefined
+    const left = box ? box.x : 0
+    const right = box ? Math.max(0, props.span - box.x - box.columns) : 0
     return (
-      <Box flexDirection="row" width={props.span} justifyContent="space-between" alignItems="flex-end">
-        <Box paddingLeft={props.padLeft ?? 0}>{barsEl}</Box>
+      <Box flexDirection="column" width={props.span}>
+        <Box flexDirection="row" justifyContent="space-between" alignItems="flex-end" paddingLeft={left + (props.padLeft ?? 0)} paddingRight={right}>
+          <Box>{barsEl}</Box>
+          {artEl}
+        </Box>
+        {props.overBox && <Text> </Text>}
+      </Box>
+    )
+  }
+  const barsCol = <Box flexDirection="column">{barsEl}</Box>
+  if (props.place === 'beside' || props.place === 'box') {
+    return (
+      <Box flexDirection="row" alignItems="flex-end">
+        <Box paddingRight={2}>{barsCol}</Box>
         {artEl}
       </Box>
     )
   }
   return (
     <Box flexDirection="column" alignItems="flex-end">
+      {props.place === 'above' && barsCol}
       {artEl}
-      {barsEl}
+      {props.place !== 'above' && barsCol}
     </Box>
   )
+}
+
+export function messageBox(beneath: ClientSurface['beneath'], rows: number, span: number) {
+  const last = rows - 1
+  return beneath
+    .filter(b => b.kind === 'interface' && b.y <= last && b.y + b.rows > last && b.columns >= span / 3)
+    .sort((a, b) => b.columns - a.columns)[0]
 }
 
 export default Buddy
