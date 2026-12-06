@@ -20,6 +20,9 @@ export type BuddyProps = {
   barWidth: number
   /** Bars side by side in one row (wide corner) or stacked one per row. */
   barsInRow?: boolean
+  /** Set when the bars sit beside the critter: the columns to span, bars at the left. */
+  span?: number
+  padLeft?: number
   /** Draw the critter as part-cell Boxes (desktop) instead of block glyphs (terminal). */
   fine: boolean
 }
@@ -103,8 +106,9 @@ const Buddy: ClientModule<BuddyProps, State> = (props, surface) => {
     shows('ctx') && bar('ctx', r?.ctx, w, tint(r?.ctx, '#7F77DD')),
   ].filter((b): b is Run[] => !!b)
 
-  return (
-    <Box flexDirection="column" alignItems="flex-end">
+  const barsEl = props.barsInRow ? bars.length > 0 && line(bars.flatMap((b, i) => (i ? [{ text: '  ' }, ...b] : b))) : bars.map(line)
+  const artEl = (
+    <Box flexDirection="column">
       {art && 'glyphs' in art && art.glyphs.map(line)}
       {art && 'rects' in art && (
         <Box width={art.cols} height={art.rows}>
@@ -118,7 +122,21 @@ const Buddy: ClientModule<BuddyProps, State> = (props, surface) => {
           ))}
         </Box>
       )}
-      {props.barsInRow ? bars.length > 0 && line(bars.flatMap((b, i) => (i ? [{ text: '  ' }, ...b] : b))) : bars.map(line)}
+    </Box>
+  )
+  if (props.span) {
+    // bars along the message box's left, the critter at its right, both resting on it
+    return (
+      <Box flexDirection="row" width={props.span} justifyContent="space-between" alignItems="flex-end">
+        <Box paddingLeft={props.padLeft ?? 0}>{barsEl}</Box>
+        {artEl}
+      </Box>
+    )
+  }
+  return (
+    <Box flexDirection="column" alignItems="flex-end">
+      {artEl}
+      {barsEl}
     </Box>
   )
 }

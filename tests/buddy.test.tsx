@@ -169,6 +169,19 @@ describe('corner', () => {
     expect(await rowsOf(60)).toHaveLength(3)
   })
 
+  test('on a wide box the bars sit at its left and the critter rests at its right', async ($, on) => {
+    engine(on)
+    await $.session.measure(measure(62, 21, 37))
+    const props = async (columns: number) => {
+      const ui = await $.ui.mount({ ...CORNER(false, 20, columns), surface: 'desktop' })
+      const p = (await ui.find({ type: 'Client', key: 'buddy' }))?.props.props as { span?: number; artCols: number }
+      await ui.unmount()
+      return p
+    }
+    expect(await props(120)).toMatchObject({ span: 120, artCols: 16 }) // 2 + 76 + 2 + 16 fits
+    expect((await props(90)).span).toBeUndefined() // too narrow: critter above the bar row
+  })
+
   test('shows bars without the critter when the corner is short', async ($, on) => {
     engine(on)
     await $.session.measure(measure(10, 5, 5))
@@ -207,7 +220,7 @@ describe('corner', () => {
 })
 
 describe('settings', () => {
-  test('a size that does not fit steps down; hidden bars free their rows', async ($, on) => {
+  test('a size that does not fit steps down; a bar beside the critter takes no row', async ($, on) => {
     engine(on, { look: { palette: 'clay', hat: 'phones', fillBody: false, size: 'l', hideBars: ['7d', 'ctx'] } })
     await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
     await $.session.measure(measure(30, 5, 5))
@@ -218,9 +231,11 @@ describe('settings', () => {
       await ui.unmount()
       return [p?.artCols ?? 0, p?.artRows ?? 0, bars]
     }
-    expect(await size(20)).toEqual([20, 10, 1]) // L, one bar
-    expect(await size(10)).toEqual([16, 8, 1]) // L needs 11 rows: M
-    expect(await size(8)).toEqual([14, 7, 1]) // then S
+    // one bar fits beside the critter in 60 columns, so it takes no row of its own
+    expect(await size(20)).toEqual([20, 10, 1]) // L
+    expect(await size(10)).toEqual([20, 10, 1]) // L still fits
+    expect(await size(8)).toEqual([16, 8, 1]) // L needs 10 rows: M
+    expect(await size(7)).toEqual([14, 7, 1]) // then S
     expect(await size(5)).toEqual([0, 0, 1]) // bar alone
   })
 })

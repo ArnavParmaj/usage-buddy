@@ -160,7 +160,7 @@ function sdNear(x: number, y: number, z: number): number {
   return best
 }
 
-const C = [7, 7.6, 3.5]
+const C = [7, 8.6, 3.5] // framed low, so the feet stand on the frame's bottom edge
 
 /** Traces frame `index` of `mood`'s loop into a palette-free sample grid. */
 export function trace(cols: number, rows: number, index: number, mood: Mood, hat: Hat): Trace {

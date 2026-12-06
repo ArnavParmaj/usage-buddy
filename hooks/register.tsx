@@ -26,6 +26,7 @@ const isStale = atom({ plugin: 'usage-buddy', key: 'isStale' } as const, false)
 const BAR_WIDTH = 8
 const BARS_COLS = 3 + 1 + BAR_WIDTH + 5 + 1 + TAIL // label, bar, percent, countdown
 const BAR_GAP = 2 // blanks between bars side by side
+const SIDE_PAD = 2 // blanks between the message box's left edge and the bars
 
 function toReading(u: Pick<SessionMeasureInput | SessionUsage, 'rateLimits' | 'context'>, at: number): Reading {
   const win = (kind: string) => {
@@ -245,7 +246,12 @@ export const register: Register = on => {
     const showBars = barCount > 0 && floatColumns >= BARS_COLS && floatRows >= barRows
     const room = floatRows - (showBars ? barRows : 0)
     const sizes = SIZES.slice(0, SIZES.indexOf(lk.size ?? 'm') + 1).reverse()
-    const fit = sizes.map(z => ART[z]).find(([c, r]) => floatColumns >= c && room >= r)
+    const pick = (cols: number, rows: number) => sizes.map(z => ART[z]).find(([c, r]) => cols >= c && rows >= r)
+    // Widest layout first: the bars along the message box's left, the critter at
+    // its right, both on its top edge. Else the critter above a row or stack of bars.
+    const rowWidth = barCount * BARS_COLS + (barCount - 1) * BAR_GAP
+    const side = barCount > 0 ? pick(floatColumns - SIDE_PAD - rowWidth - BAR_GAP, floatRows) : undefined
+    const fit = side ?? pick(floatColumns, room)
     if (!showBars && !fit) return next(e)
     const props: BuddyProps = {
       reading: await read($, reading),
@@ -256,6 +262,7 @@ export const register: Register = on => {
       artRows: fit ? fit[1] : 0,
       barWidth: showBars ? BAR_WIDTH : 0,
       barsInRow: inRow,
+      ...(side ? { span: floatColumns, padLeft: SIDE_PAD } : {}),
       fine: e.surface === 'desktop',
     }
     return (
